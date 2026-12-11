@@ -19,6 +19,7 @@ function App() {
     return (<>
         <Layout isLocked={!!state.modal}>
            <Header counter={state.basket.length} onClick={handlers.handleOpenBasket} />
+            {!state.modal && state.isError && <p role="alert">{state.message}</p>}
             {data.preview && <FilmPreview {...data.preview} onClick={handlers.handleOpenFilm}  /> }
             <FilmsGallery
                 items={state.films}
@@ -51,7 +52,7 @@ function App() {
             {(state.modal === 'places' && data.session) && <SelectPlaces
                 hall={{ rows: data.session.rows, seats: data.session.seats }}
                 taken={data.session.taken}
-                selected={state.basket}
+                selected={data.selectedPlaces}
                 onSelect={handlers.selectPlace}
             />}
 
