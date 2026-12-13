@@ -59,3 +59,4 @@ export const orderSchema = new Schema<MongoOrder>(
   { collection: 'orders', versionKey: false },
 );
 orderSchema.index({ seatKeys: 1 }, { unique: true });
+orderSchema.index({ 'tickets.film': 1 });

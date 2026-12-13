@@ -8,6 +8,47 @@ import {
   seatPlace,
 } from './afisha.repository';
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.every((item: unknown) => typeof item === 'string');
+
+function isStoredSession(value: unknown): value is StoredSession {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.daytime === 'string' &&
+    (typeof value.hall === 'string' || typeof value.hall === 'number') &&
+    typeof value.rows === 'number' &&
+    typeof value.seats === 'number' &&
+    typeof value.price === 'number' &&
+    isStringArray(value.taken)
+  );
+}
+
+function isFilmRecord(value: unknown): value is FilmRecord {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.rating === 'number' &&
+    typeof value.director === 'string' &&
+    typeof value.title === 'string' &&
+    typeof value.about === 'string' &&
+    typeof value.description === 'string' &&
+    typeof value.image === 'string' &&
+    typeof value.cover === 'string' &&
+    isStringArray(value.tags) &&
+    Array.isArray(value.schedule) &&
+    value.schedule.every(isStoredSession)
+  );
+}
+
+function isFilmCatalog(value: unknown): value is FilmRecord[] {
+  return Array.isArray(value) && value.every(isFilmRecord);
+}
+
 export class MemoryRepository extends AfishaRepository {
   private readonly orders: OrderRecord[] = [];
 
@@ -20,7 +61,11 @@ export class MemoryRepository extends AfishaRepository {
       join(__dirname, '../../test/mongodb_initial_stub.json'),
       'utf8',
     );
-    return new MemoryRepository(JSON.parse(data));
+    const films: unknown = JSON.parse(data);
+    if (!isFilmCatalog(films)) {
+      throw new Error('Invalid film catalog in mongodb_initial_stub.json');
+    }
+    return new MemoryRepository(films);
   }
 
   async listFilms() {
