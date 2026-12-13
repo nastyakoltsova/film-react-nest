@@ -22,6 +22,7 @@ export type Actions =
     | { type: 'addToBasket', payload: string }
     | { type: 'removeFromBasket', payload: string }
     | { type: 'setContacts', payload: Contacts }
+    | { type: 'setError', payload: string }
     | { type: 'openModal', payload: Modals }
     | { type: 'closeModal' }
     | { type: 'clearBasket' };
@@ -41,69 +42,51 @@ export const initialState: AppState = {
     isError: false
 };
 
-const addTicket = (state: AppState, key: string): AppState => {
-    const [row, seat] = key.split(':').map(Number);
-    const isExists = state.basket.some(ticket => ticket.row === row && ticket.seat === seat);
-    const session = state.schedule.find(session => session.id === state.selectedSession);
-    if (session) {
-        if (!isExists) {
-            const ticket = {
-                film: state.selectedFilm!,
-                session: state.selectedSession!,
-                daytime: session.daytime,
-                day: session.day,
-                time: session.time,
-                row,
-                seat,
-                price: session.price
-            };
-            return {
-                ...state,
-                basket: [...state.basket, ticket]
-            };
-        } else {
-            return {
-                ...state,
-                basket: state.basket.filter(ticket => ticket.row !== row || ticket.seat !== seat)
-            };
-        }
-    }
-
-    return state;
-}
+export const getTicketKey = ({ film, session, row, seat }: Ticket): string =>
+    JSON.stringify([film, session, row, seat]);
 
 const removeTicket = (state: AppState, key: string): AppState => {
-    const [row, seat] = key.split(':').map(Number);
     return {
         ...state,
-        basket: state.basket.filter(ticket => ticket.row !== row || ticket.seat !== seat)
+        basket: state.basket.filter(ticket => getTicketKey(ticket) !== key)
     };
 }
 
-const validateOrder = (state: AppState): AppState => {
+const addTicket = (state: AppState, place: string): AppState => {
+    const session = state.schedule.find(
+        session => session.film === state.selectedFilm && session.id === state.selectedSession
+    );
+    if (!session) return state;
+
+    const [row, seat] = place.split(':').map(Number);
+    const ticket: Ticket = {
+        film: session.film,
+        session: session.id,
+        daytime: session.daytime,
+        day: session.day,
+        time: session.time,
+        row,
+        seat,
+        price: session.price
+    };
+    const key = getTicketKey(ticket);
+    if (state.basket.some(item => getTicketKey(item) === key)) {
+        return removeTicket(state, key);
+    }
+    return { ...state, basket: [...state.basket, ticket] };
+}
+
+export const validateContacts = (contacts: Contacts): string => {
     const errors = [];
-    //validate email with regexp
-    if (state.contacts.email && !/[^@ \t\r\n]+@[^@ \t\r\n]+\.[^@ \t\r\n]+/.test(state.contacts.email)) {
+    if (contacts.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contacts.email)) {
         errors.push('Некорректный email');
     }
-    //validate phone with regexp
-    if (state.contacts.phone && !/\+7\d{10}/.test(state.contacts.phone)) {
+    const phone = contacts.phone.replace(/[\s()-]/g, '');
+    if (contacts.phone && !/^(?:\+?7|8)\d{10}$/.test(phone)) {
         errors.push('Некорректный телефон');
     }
 
-    if (errors.length === 0) {
-        return {
-            ...state,
-            message: '',
-            isError: false
-        };
-    } else {
-        return {
-            ...state,
-            message: errors.join('; '),
-            isError: true
-        };
-    }
+    return errors.join('; ');
 }
 
 export function appReducer(state: AppState, action: Actions): AppState {
@@ -112,12 +95,13 @@ export function appReducer(state: AppState, action: Actions): AppState {
             return {
                 ...state,
                 films: action.payload,
-                selectedFilm: action.payload[0].id
+                selectedFilm: action.payload[0]?.id ?? null
             };
         case 'selectFilm':
             return {
                 ...state,
-                selectedFilm: action.payload
+                selectedFilm: action.payload,
+                selectedSession: state.selectedFilm === action.payload ? state.selectedSession : null
             };
         case 'setSchedule':
             return {
@@ -132,11 +116,17 @@ export function appReducer(state: AppState, action: Actions): AppState {
             };
         case 'addToBasket': return addTicket(state, action.payload);
         case 'removeFromBasket': return removeTicket(state, action.payload);
-        case 'setContacts':
-            return validateOrder({
+        case 'setContacts': {
+            const message = validateContacts(action.payload);
+            return {
                 ...state,
-                contacts: action.payload
-            });
+                contacts: action.payload,
+                message,
+                isError: Boolean(message)
+            };
+        }
+        case 'setError':
+            return { ...state, message: action.payload, isError: true };
         case 'openModal':
             return {
                 ...state,
@@ -151,7 +141,9 @@ export function appReducer(state: AppState, action: Actions): AppState {
             return {
                 ...state,
                 selectedSession: null,
-                basket: []
+                basket: [],
+                message: '',
+                isError: false
             };
     }
     return state;
