@@ -58,12 +58,12 @@ export class MemoryRepository extends AfishaRepository {
 
   static async create(): Promise<MemoryRepository> {
     const data = await readFile(
-      join(__dirname, '../../test/mongodb_initial_stub.json'),
+      join(__dirname, '../../test/films.fixture.json'),
       'utf8',
     );
     const films: unknown = JSON.parse(data);
     if (!isFilmCatalog(films)) {
-      throw new Error('Invalid film catalog in mongodb_initial_stub.json');
+      throw new Error('Invalid film catalog in films.fixture.json');
     }
     return new MemoryRepository(films);
   }
