@@ -5,6 +5,6 @@ import { APP_CONFIG, configProvider } from './app.config.provider';
 @Module({
   imports: [ConfigModule.forRoot({ cache: true })],
   providers: [configProvider],
-  exports: [APP_CONFIG],
+  exports: [APP_CONFIG, ConfigModule],
 })
 export class AppConfigModule {}

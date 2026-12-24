@@ -1,0 +1,78 @@
+services:
+  frontend:
+    build: ./frontend
+    image: ${REGISTRY_PREFIX:-ghcr.io/nastyakoltsova/film-react-nest}-frontend:${IMAGE_TAG:-latest}
+    volumes:
+      - frontend_data:/site
+    network_mode: none
+
+  backend:
+    build: ./backend
+    image: ${REGISTRY_PREFIX:-ghcr.io/nastyakoltsova/film-react-nest}-backend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      DATABASE_DRIVER: postgres
+      DATABASE_URL: postgres://db:5432/films
+      DATABASE_USERNAME: film_user
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-film_local_password}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/afisha/films').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  nginx:
+    build: ./nginx
+    image: ${REGISTRY_PREFIX:-ghcr.io/nastyakoltsova/film-react-nest}-nginx:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - frontend_data:/usr/share/nginx/html:ro
+    depends_on:
+      frontend:
+        condition: service_completed_successfully
+      backend:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: films
+      POSTGRES_USER: film_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-film_local_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/test/prac.init.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./backend/test/prac.films.sql:/docker-entrypoint-initdb.d/02-films.sql:ro
+      - ./backend/test/prac.shedules.sql:/docker-entrypoint-initdb.d/03-schedules.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U film_user -d films"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  pgadmin:
+    image: dpage/pgadmin4:9
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-film_local_admin}
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-8080}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  frontend_data:
+  postgres_data:
+  pgadmin_data:
