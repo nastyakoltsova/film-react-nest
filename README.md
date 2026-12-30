@@ -13,7 +13,7 @@ docker compose ps -a
 
 При создании нового тома PostgreSQL импортирует схему, фильмы и сеансы из `backend/test/prac.*.sql`. База и настройки pgAdmin хранятся в отдельных томах. Контейнер фронтенда копирует сборку в общий том и завершается с кодом 0. Nginx раздаёт сборку и проксирует `/api/` и `/content/` в бэкенд.
 
-Настройки Compose можно задать в корневом `.env` по примеру `.env.example`. Для входа в pgAdmin используйте `PGADMIN_EMAIL` и `PGADMIN_PASSWORD`. В настройках подключения к БД укажите хост `db`, порт `5432`, базу `films`, пользователя `film_user` и пароль `POSTGRES_PASSWORD`.
+Compose читает настройки из корневого `.env`. Чтобы изменить значения по умолчанию, скопируйте `.env.example` в `.env`. При изменении `POSTGRES_DB` обновите имя базы в `DATABASE_URL`. Для входа в pgAdmin используйте `PGADMIN_EMAIL` и `PGADMIN_PASSWORD`. В настройках подключения к БД укажите хост `database`, порт `5432`, базу из `POSTGRES_DB`, пользователя из `POSTGRES_USER` и пароль из `POSTGRES_PASSWORD`.
 
 `LOG_FORMAT` выбирает формат логов NestJS. Доступны `dev`, `json` и `tskv`. Compose по умолчанию использует JSON, а локальный запуск бэкенда использует `dev`.
 

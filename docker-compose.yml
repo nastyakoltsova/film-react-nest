@@ -2,6 +2,7 @@ services:
   frontend:
     build: ./frontend
     image: ${REGISTRY_PREFIX:-ghcr.io/nastyakoltsova/film-react-nest}-frontend:${IMAGE_TAG:-latest}
+    restart: "no"
     volumes:
       - frontend_data:/site
     network_mode: none
@@ -11,14 +12,13 @@ services:
     image: ${REGISTRY_PREFIX:-ghcr.io/nastyakoltsova/film-react-nest}-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
-      PORT: "3000"
-      DATABASE_DRIVER: postgres
-      DATABASE_URL: postgres://db:5432/films
-      DATABASE_USERNAME: film_user
+      DATABASE_DRIVER: ${DATABASE_DRIVER:-postgres}
+      DATABASE_URL: ${DATABASE_URL:-postgres://database:5432/${POSTGRES_DB:-films}}
+      DATABASE_USERNAME: ${POSTGRES_USER:-film_user}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-film_local_password}
       LOG_FORMAT: ${LOG_FORMAT:-json}
     depends_on:
-      db:
+      database:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/afisha/films').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
@@ -40,12 +40,12 @@ services:
       backend:
         condition: service_healthy
 
-  db:
+  database:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: films
-      POSTGRES_USER: film_user
+      POSTGRES_DB: ${POSTGRES_DB:-films}
+      POSTGRES_USER: ${POSTGRES_USER:-film_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-film_local_password}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -53,7 +53,7 @@ services:
       - ./backend/test/prac.films.sql:/docker-entrypoint-initdb.d/02-films.sql:ro
       - ./backend/test/prac.shedules.sql:/docker-entrypoint-initdb.d/03-schedules.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U film_user -d films"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 4s
       retries: 12
@@ -69,7 +69,7 @@ services:
     volumes:
       - pgadmin_data:/var/lib/pgadmin
     depends_on:
-      db:
+      database:
         condition: service_healthy
 
 volumes:
