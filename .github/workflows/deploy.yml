@@ -2,7 +2,7 @@ name: Publish and deploy Film
 
 on:
   push:
-    branches: [main]
+    branches: [main, review-3]
   workflow_dispatch:
 
 permissions:
